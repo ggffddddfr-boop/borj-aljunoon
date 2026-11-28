@@ -29,6 +29,30 @@ jobs:
             echo "NO KEYSTORE FOUND IN REPO"
             exit 1
           fi
+      - name: Force signing with repo keystore
+        run: |
+          KS="$PWD/$(ls *.keystore | head -1)"
+          ALIAS=$(keytool -list -keystore "$KS" -storepass android 2>/dev/null | grep -i PrivateKeyEntry | head -1 | cut -d, -f1)
+          echo "Alias: $ALIAS"
+          test -n "$ALIAS" || { echo "ALIAS NOT FOUND"; exit 1; }
+          cat >> android/app/build.gradle <<EOF
+
+          android {
+              signingConfigs {
+                  repoDebug {
+                      storeFile file("$KS")
+                      storePassword "android"
+                      keyAlias "$ALIAS"
+                      keyPassword "android"
+                  }
+              }
+              buildTypes {
+                  debug {
+                      signingConfig signingConfigs.repoDebug
+                  }
+              }
+          }
+          EOF
       - run: |
           cd android
           chmod +x gradlew
@@ -38,12 +62,20 @@ jobs:
         run: |
           AS=$(ls $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)
           echo "== keystore =="
-          keytool -list -keystore ~/.android/debug.keystore -storepass android | grep -i -E "alias|SHA" || true
+          keytool -list -keystore ~/.android/debug.keystore -storepass android 2>/dev/null | grep -i "SHA-256" || true
           echo "== APK =="
-          "$AS" verify --print-certs Borj_AlJunoon.apk | grep -i -E "SHA-256|SHA-1" || true
+          "$AS" verify --print-certs Borj_AlJunoon.apk | grep -i "SHA-256" || true
           FP=$("$AS" verify --print-certs Borj_AlJunoon.apk | grep -m1 "SHA-256" | sed 's/.*: //')
           echo "Signing SHA-256: $FP" > notes.txt
           echo "Game file: $(ls game_v*.html | sort -V | tail -1)" >> notes.txt
+      - name: Verify signature matches repo key
+        run: |
+          AS=$(ls $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)
+          APKFP=$("$AS" verify --print-certs Borj_AlJunoon.apk | grep -m1 "SHA-256" | sed 's/.*: //' | tr -d ': ' | tr 'A-Z' 'a-z')
+          KSFP=$(keytool -list -keystore ~/.android/debug.keystore -storepass android 2>/dev/null | grep -i "SHA-256" | head -1 | sed 's/.*: //' | tr -d ': ' | tr 'A-Z' 'a-z')
+          echo "apk=$APKFP"
+          echo "key=$KSFP"
+          test -n "$APKFP" && test "$APKFP" = "$KSFP" || { echo "SIGNATURE MISMATCH"; exit 1; }
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
