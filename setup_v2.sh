@@ -11,10 +11,10 @@ if [ -f "$SR" ]; then
   sed -i 's#<string name="app_name">[^<]*</string>#<string name="app_name">برج الجنون</string>#; s#<string name="title_activity_main">[^<]*</string>#<string name="title_activity_main">برج الجنون</string>#' "$SR"
 fi
 
-# معرّف تطبيق AdMob (تجريبي، بدّله بمعرّفك الحقيقي)
+# معرّف تطبيق AdMob (الحقيقي)
 MF=android/app/src/main/AndroidManifest.xml
 if ! grep -q "com.google.android.gms.ads.APPLICATION_ID" "$MF"; then
-  sed -i 's#</application>#    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3940256099942544~3347511713"/>\n    </application>#' "$MF"
+  sed -i 's#</application>#    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-1840847942299903~4003605322"/>\n    </application>#' "$MF"
 fi
 
 # إصلاح: اللعبة ما تتداخل مع شريط الحالة وأزرار النظام
